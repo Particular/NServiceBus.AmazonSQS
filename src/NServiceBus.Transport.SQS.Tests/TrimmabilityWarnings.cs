@@ -61,6 +61,7 @@ public partial class TrimmabilityWarnings
         startInfo.ArgumentList.Add("-p:EnableTrimAnalyzer=true");
         startInfo.ArgumentList.Add("-p:TreatWarningsAsErrors=false");
         startInfo.ArgumentList.Add("-p:IsPackable=false");
+        startInfo.ArgumentList.Add("-p:IsAotCompatible=true");
 
         using var process = Process.Start(startInfo)!;
 

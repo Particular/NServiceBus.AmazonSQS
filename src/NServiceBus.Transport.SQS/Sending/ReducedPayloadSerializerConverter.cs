@@ -1,7 +1,6 @@
 ﻿namespace NServiceBus.Transport.SQS;
 
 using System;
-using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -13,8 +12,6 @@ using System.Text.Json.Serialization;
 /// </summary>
 sealed class ReducedPayloadSerializerConverter : JsonConverter<TransportMessage>
 {
-    static readonly JsonConverter<Dictionary<string, string>> DefaultDictionaryConverter =
-        (JsonConverter<Dictionary<string, string>>)JsonSerializerOptions.Default.GetConverter(typeof(Dictionary<string, string>));
     public override TransportMessage Read(ref Utf8JsonReader reader, Type typeToConvert,
         JsonSerializerOptions options) =>
         throw new NotImplementedException("The converter should only be used to serialize outgoing transport messages but never to read incoming transport messages.");
@@ -28,7 +25,14 @@ sealed class ReducedPayloadSerializerConverter : JsonConverter<TransportMessage>
 
         writer.WritePropertyName(nameof(TransportMessage.Headers));
 
-        DefaultDictionaryConverter.Write(writer, value.Headers, options);
+        writer.WriteStartObject();
+
+        foreach (var kvp in value.Headers)
+        {
+            writer.WriteString(kvp.Key, kvp.Value);
+        }
+
+        writer.WriteEndObject();
 
         writer.WriteEndObject();
     }
