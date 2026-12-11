@@ -1,0 +1,3 @@
+The following trimming warnings are present in NServiceBus.Core.
+Changes that make this list longer should not be approved.
+-----

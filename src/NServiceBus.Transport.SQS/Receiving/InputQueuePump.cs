@@ -362,7 +362,7 @@ namespace NServiceBus.Transport.SQS
             TransportMessage transportMessage;
             if (receivedMessage.MessageAttributes?.TryGetValue(TransportHeaders.Headers, out var headersAttribute) is true)
             {
-                var headers = JsonSerializer.Deserialize<Dictionary<string, string>>(headersAttribute.StringValue) ?? [];
+                var headers = JsonSerializer.Deserialize(headersAttribute.StringValue, TransportMessageSerializerContext.Default.DictionaryStringString) ?? [];
                 transportMessage = new TransportMessage
                 {
                     Headers = headers,
@@ -395,7 +395,8 @@ namespace NServiceBus.Transport.SQS
                 {
                     try
                     {
-                        transportMessage = JsonSerializer.Deserialize<TransportMessage>(receivedMessage.Body, transportMessageSerializerOptions);
+                        var typeInfo = new TransportMessageSerializerContext(transportMessageSerializerOptions).TransportMessage;
+                        transportMessage = JsonSerializer.Deserialize(receivedMessage.Body, typeInfo);
 
                         if (CouldBeNativeMessage(transportMessage))
                         {

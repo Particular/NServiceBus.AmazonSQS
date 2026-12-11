@@ -11,4 +11,5 @@
   <Project Path="NServiceBus.Transport.SQS.TransportTests.DoNotWrapOutgoingMessages/NServiceBus.Transport.SQS.TransportTests.DoNotWrapOutgoingMessages.csproj" />
   <Project Path="NServiceBus.Transport.SQS.TransportTests/NServiceBus.Transport.SQS.TransportTests.csproj" />
   <Project Path="NServiceBus.Transport.SQS/NServiceBus.Transport.SQS.csproj" />
+  <Project Path="TrimmedEndpoint/TrimmedEndpoint.csproj" />
 </Solution>
