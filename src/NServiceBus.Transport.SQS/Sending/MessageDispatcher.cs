@@ -365,7 +365,8 @@ partial class MessageDispatcher(
         else
         {
             var sqsTransportMessage = new TransportMessage(transportOperation.Message, transportOperation.Properties);
-            preparedMessage.Body = JsonSerializer.Serialize(sqsTransportMessage, transportMessageSerializerOptions);
+            var typeInfo = new TransportMessageSerializerContext(transportMessageSerializerOptions).TransportMessage;
+            preparedMessage.Body = JsonSerializer.Serialize(sqsTransportMessage, typeInfo);
             await PrepareSqsMessageBasedOnBodySize(sqsTransportMessage).ConfigureAwait(false);
         }
 
@@ -400,7 +401,8 @@ partial class MessageDispatcher(
         else
         {
             var snsTransportMessage = new TransportMessage(transportOperation.Message, transportOperation.Properties);
-            preparedMessage.Body = JsonSerializer.Serialize(snsTransportMessage, transportMessageSerializerOptions);
+            var typeInfo = new TransportMessageSerializerContext(transportMessageSerializerOptions).TransportMessage;
+            preparedMessage.Body = JsonSerializer.Serialize(snsTransportMessage, typeInfo);
             await PrepareSnsMessageBasedOnBodySize(snsTransportMessage).ConfigureAwait(false);
         }
 
@@ -458,7 +460,7 @@ partial class MessageDispatcher(
         }
 
         // probably think about how compact this should be?
-        var headers = JsonSerializer.Serialize(outgoingMessage.Headers);
+        var headers = JsonSerializer.Serialize(outgoingMessage.Headers, TransportMessageSerializerContext.Default.DictionaryStringString);
 
         return (body, headers);
     }
@@ -494,7 +496,8 @@ partial class MessageDispatcher(
     {
         transportMessage.S3BodyKey = s3Key;
         transportMessage.Body = string.Empty;
-        return JsonSerializer.Serialize(transportMessage, transportMessageSerializerOptions);
+        var typeInfo = new TransportMessageSerializerContext(transportMessageSerializerOptions).TransportMessage;
+        return JsonSerializer.Serialize(transportMessage, typeInfo);
     }
 
     async Task ApplyMulticastOperationMapping(MulticastTransportOperation transportOperation, SnsPreparedMessage snsPreparedMessage, CancellationToken cancellationToken)

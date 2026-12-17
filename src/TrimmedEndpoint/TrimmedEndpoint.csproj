@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Test fixture: self-hosted endpoint, top-level awaits, and static completion flag are intentional. -->
+    <NoWarn>$(NoWarn);CS0618;CA2007;CA1050;CA2211</NoWarn>
+    <!-- Project-local so the property does not flow to referenced projects (the netstandard2.0 analyzer cannot be trimmed or AOT-compiled). -->
+    <PublishTrimmed>true</PublishTrimmed>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(RunAotValidation)' == 'true'">
+    <!-- Set by the AOT validation test via -p:RunAotValidation=true; stays project-local so it does not flow to the analyzer project. -->
+    <PublishAot >true</PublishAot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Temporary -->
+    <PackageReference Include="NServiceBus" Version="10.3.0-alpha.4" />
+    <ProjectReference Include="..\NServiceBus.Transport.SQS\NServiceBus.Transport.SQS.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="NServiceBus.Core.Hosting.UseV2DeterministicGuid" Value="true" />
+  </ItemGroup>
+
+</Project>
