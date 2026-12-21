@@ -56,6 +56,38 @@ public class MessageDispatcherTests
         Approver.Verify(request.MessageBody);
     }
 
+    [Test]
+    public async Task Does_not_send_extra_properties_in_published_payload_by_default()
+    {
+        var mockSqsClient = new MockSqsClient();
+        var mockSnsClient = new MockSnsClient();
+
+        var dispatcher = new MessageDispatcher(new SettingsHolder(), mockSqsClient, mockSnsClient, new QueueCache(mockSqsClient,
+                dest => QueueCache.GetSqsQueueName(dest, "")),
+            new TopicCache(mockSnsClient, new SettingsHolder(), new EventToTopicsMappings(),
+                new EventToEventsMappings(), (type, s) => TopicNameHelper.GetSnsTopicName(type, ""), ""), null,
+            15 * 60, 0);
+
+        var transportOperations = new TransportOperations(
+            new TransportOperation(
+                new OutgoingMessage("1234", new Dictionary<string, string>
+                {
+                    {TransportHeaders.TimeToBeReceived, ExpectedTtbr.ToString()},
+                    {Headers.ReplyToAddress, ExpectedReplyToAddress},
+                    {Headers.MessageId, "093C17C6-D32E-44FE-9134-65C10C1287EB"}
+                }, Encoding.Default.GetBytes("{}")),
+                new MulticastAddressTag(typeof(Event)),
+                [],
+                DispatchConsistency.Isolated));
+
+        await dispatcher.Dispatch(transportOperations, new TransportTransaction());
+
+        Assert.That(mockSnsClient.PublishedEvents, Is.Not.Empty, "No events published");
+        var request = mockSnsClient.PublishedEvents.First();
+
+        Approver.Verify(request.Message);
+    }
+
     public static IEnumerable MessageIdConstraintsSource
     {
         get

@@ -233,6 +233,28 @@ class MessageExtractionTests
         Assert.That(transportMessage.Headers, Is.EquivalentTo(expectedTransportMessage.Headers), "Headers are not set correctly");
     }
 
+    [Test]
+    public void Moves_TimeToBeReceived_and_ReplyToAddress_properties_into_headers()
+    {
+        var message = new Message
+        {
+            MessageId = "Native message Id",
+            MessageAttributes = [],
+            Body = """
+                   {"Headers":{"NServiceBus.MessageId":"NSB Message Id"},"Body":"e30=","S3BodyKey":null,"TimeToBeReceived":"00:01:00","ReplyToAddress":{"Queue":"ReplyQueue","Machine":null}}
+                   """
+        };
+
+        var transportMessage = InputQueuePump.ExtractTransportMessage(message, InputQueuePump.ExtractMessageId(message));
+
+        Assert.That(transportMessage.Headers, Is.EquivalentTo(new Dictionary<string, string>
+        {
+            { Headers.MessageId, "NSB Message Id" },
+            { TransportHeaders.TimeToBeReceived, "00:01:00" },
+            { Headers.ReplyToAddress, "ReplyQueue" }
+        }));
+    }
+
     class NativeMessageBuilder(string nativeMessageId)
     {
         readonly Message message = new() { MessageId = nativeMessageId, MessageAttributes = [] };
