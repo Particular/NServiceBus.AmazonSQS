@@ -31,13 +31,9 @@ public class TrimmedEndpointTests
             PublishWarnings.AssertNoWarnings(publishResult.Output);
 
             var executable = Path.Combine(publishOutput, OperatingSystem.IsWindows() ? "TrimmedEndpoint.exe" : "TrimmedEndpoint");
-            var runResult = await RunProcess(executable, "", cancellationToken);
+            var runResult = await RunEndpoint(executable, cancellationToken);
 
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(runResult.ExitCode, Is.Zero, $"Trimmed endpoint failed:{Environment.NewLine}{runResult.Output}");
-                Assert.That(runResult.Output, Does.Contain("TRIM-VALIDATION-SUCCESS"));
-            }
+            AssertScenarios(runResult, "Trimmed endpoint");
         }
         finally
         {
@@ -79,17 +75,47 @@ public class TrimmedEndpointTests
             Assert.That(sampleAotWarnings, Is.Empty, "IL2026/IL3050 warnings were emitted for the sample source, including generated code. Interception of AddMessageType/AddHandler/AddSaga may have failed, or generated registrations keep members annotated with RequiresUnreferencedCode.");
 
             var executable = Path.Combine(publishOutput, OperatingSystem.IsWindows() ? "TrimmedEndpoint.exe" : "TrimmedEndpoint");
-            var runResult = await RunProcess(executable, "", cancellationToken);
+            var runResult = await RunEndpoint(executable, cancellationToken);
 
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(runResult.ExitCode, Is.Zero, $"NativeAOT endpoint failed:{Environment.NewLine}{runResult.Output}");
-                Assert.That(runResult.Output, Does.Contain("TRIM-VALIDATION-SUCCESS"));
-            }
+            AssertScenarios(runResult, "NativeAOT endpoint");
         }
         finally
         {
             DeleteArtifacts(artifacts);
+        }
+    }
+
+    static void AssertScenarios(ProcessResult runResult, string endpointDescription)
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(runResult.ExitCode, Is.Zero, $"{endpointDescription} failed:{Environment.NewLine}{runResult.Output}");
+            Assert.That(runResult.Output, Does.Contain("SQS-SEND-RECEIVE-SUCCESS"));
+            Assert.That(runResult.Output, Does.Contain("SQS-PUBSUB-SUCCESS"));
+            Assert.That(runResult.Output, Does.Contain("SQS-DELAYED-DELIVERY-SUCCESS"));
+            // Matches the acceptance tests, which use S3 only when the bucket is configured.
+            if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("NSERVICEBUS_AMAZONSQS_S3BUCKET")))
+            {
+                Assert.That(runResult.Output, Does.Contain("SQS-S3-SUCCESS"));
+            }
+            Assert.That(runResult.Output, Does.Contain("TRIM-VALIDATION-SUCCESS"));
+        }
+    }
+
+    static async Task<ProcessResult> RunEndpoint(string executable, CancellationToken cancellationToken)
+    {
+        // A new prefix per run because SQS does not allow re-creating a deleted queue name within 60 seconds.
+        var namePrefix = $"AT{Guid.NewGuid():N}"[..12].ToUpperInvariant();
+        try
+        {
+            return await RunProcess(executable, namePrefix, cancellationToken);
+        }
+        finally
+        {
+            using var sqsClient = ClientFactories.CreateSqsClient();
+            using var snsClient = ClientFactories.CreateSnsClient();
+            using var s3Client = ClientFactories.CreateS3Client();
+            await Cleanup.DeleteAllResourcesWithPrefix(sqsClient, snsClient, s3Client, namePrefix);
         }
     }
 

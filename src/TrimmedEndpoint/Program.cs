@@ -7,6 +7,15 @@ using NServiceBus.Pipeline;
 
 using NServiceBus.Configuration.AdvancedExtensibility;
 
+if (args.Length != 1)
+{
+    Console.Error.WriteLine("Usage: TrimmedEndpoint <queue and topic name prefix>");
+    return 10;
+}
+
+var namePrefix = args[0];
+var s3Bucket = Environment.GetEnvironmentVariable("NSERVICEBUS_AMAZONSQS_S3BUCKET");
+
 var configuration = new EndpointConfiguration("TrimmedEndpoint");
 string? startupDiagnostics = null;
 configuration.CustomDiagnosticsWriter((diagnostics, _) =>
@@ -19,8 +28,16 @@ configuration.UseSerialization<SystemJsonSerializer>().Options(new JsonSerialize
 {
     TypeInfoResolver = TrimmedEndpointJsonContext.Default
 });
-var storageDirectory = Path.Combine(Path.GetTempPath(), "nservicebus-learning-trimmed");
-configuration.UseTransport<LearningTransport>().StorageDirectory(storageDirectory);
+var transport = new SqsTransport
+{
+    QueueNamePrefix = namePrefix,
+    TopicNamePrefix = namePrefix
+};
+if (!string.IsNullOrWhiteSpace(s3Bucket))
+{
+    transport.S3 = new S3Settings(s3Bucket, "test");
+}
+configuration.UseTransport(transport);
 configuration.UsePersistence<LearningPersistence>();
 // The learning saga persister serializes saga data with System.Text.Json; provide source-generated metadata for AOT.
 configuration.GetSettings().Set("LearningSagaPersistence.SerializerOptions", new JsonSerializerOptions
@@ -40,6 +57,8 @@ configuration.Conventions().DefiningCommandsAs(type =>
 configuration.EnableFeature<TrimmedScenarioFeature>();
 configuration.EnableInstallers();
 configuration.AddHandler<MyHandler>();
+configuration.AddHandler<OrderPlacedHandler>();
+configuration.AddHandler<LargeCommandHandler>();
 // Exercise the typed replacement APIs so their trimming-sensitive, annotated paths are covered.
 configuration.RegisterMessageMutator(new ReplacesIncomingMessageInstance());
 configuration.RegisterMessageMutator(new ReplacesOutgoingMessage());
@@ -51,21 +70,52 @@ IMessageSession session = endpoint;
 // Generated handler path.
 await session.SendLocal<MyCommand>(new MyCommand { SomeValue = "hello" });
 await WaitFor(() => MyHandler.Invoked);
+if (MyHandler.Invoked)
+{
+    Console.WriteLine("SQS-SEND-RECEIVE-SUCCESS");
+}
 
-// Saga start + timeout path.
+// Native SNS publish/subscribe; the endpoint subscribed to OrderPlaced at startup.
+// Publish again until delivered because the subscription and queue policy apply eventually.
+for (var attempt = 0; attempt < 12 && !OrderPlacedHandler.Invoked; attempt++)
+{
+    await session.Publish<OrderPlaced>(new OrderPlaced { OrderId = "order-1" });
+    await WaitFor(() => OrderPlacedHandler.Invoked, iterations: 50);
+}
+if (OrderPlacedHandler.Invoked)
+{
+    Console.WriteLine("SQS-PUBSUB-SUCCESS");
+}
+
+// A body above the SQS message size limit is stored in S3.
+if (transport.S3 is not null)
+{
+    await session.SendLocal<LargeCommand>(new LargeCommand { Payload = new string('x', LargeCommand.PayloadLength) });
+    await WaitFor(() => LargeCommandHandler.Invoked);
+    if (LargeCommandHandler.Invoked)
+    {
+        Console.WriteLine("SQS-S3-SUCCESS");
+    }
+}
+
+// Saga start + timeout path; the timeout uses SQS native delayed delivery.
 await session.SendLocal<StartOrderCommand>(new StartOrderCommand { OrderId = "order-1" });
 await WaitFor(() => OrderSaga.Started && OrderSaga.TimedOut);
+if (OrderSaga.TimedOut)
+{
+    Console.WriteLine("SQS-DELAYED-DELIVERY-SUCCESS");
+}
 
 // Saga handle path (correlated via OrderId).
 await session.SendLocal<HandleOrderCommand>(new HandleOrderCommand { OrderId = "order-1" });
 await WaitFor(() => OrderSaga.Handled);
 
-// Outgoing-only AddMessageType path: routing to a non-existent queue exercises metadata + serialization only.
-await session.Send<OutgoingCommand>("NonExistentQueue", new OutgoingCommand { SomeValue = "outgoing" });
+// Outgoing-only AddMessageType path. The installers create the error queue and nothing consumes it.
+await session.Send<OutgoingCommand>("error", new OutgoingCommand { SomeValue = "outgoing" });
 
 // Unobtrusive message type: AddMessageType was called before the convention was configured, proving that
 // generated registration is evaluated against the finalized conventions in trimmed and AOT deployments.
-await session.Send<UnobtrusiveCommand>("NonExistentQueue", new UnobtrusiveCommand { SomeValue = "unobtrusive" });
+await session.Send<UnobtrusiveCommand>("error", new UnobtrusiveCommand { SomeValue = "unobtrusive" });
 
 // The endpoint runs with assembly scanning disabled in a trimmed/AOT application, so strict registered-only
 // message metadata mode must be active: sending an unregistered message type has to fail with an actionable
@@ -99,6 +149,18 @@ if (!MyHandler.Invoked)
 {
     Console.Error.WriteLine("Handler was not invoked.");
     return 1;
+}
+
+if (!OrderPlacedHandler.Invoked)
+{
+    Console.Error.WriteLine("Published event was not received.");
+    return 7;
+}
+
+if (transport.S3 is not null && !LargeCommandHandler.Invoked)
+{
+    Console.Error.WriteLine("Message with an S3 body was not received.");
+    return 8;
 }
 
 if (!OrderSaga.Started || !OrderSaga.TimedOut || !OrderSaga.Handled)
@@ -165,6 +227,30 @@ public class MyHandler : IHandleMessages<MyCommand>
     {
         Invoked = true;
         ReceivedReplacedInstance = message.SomeValue == "replaced";
+        return Task.CompletedTask;
+    }
+}
+
+[Handler]
+public class OrderPlacedHandler : IHandleMessages<OrderPlaced>
+{
+    public static bool Invoked;
+
+    public Task Handle(OrderPlaced message, IMessageHandlerContext context)
+    {
+        Invoked = message.OrderId == "order-1";
+        return Task.CompletedTask;
+    }
+}
+
+[Handler]
+public class LargeCommandHandler : IHandleMessages<LargeCommand>
+{
+    public static bool Invoked;
+
+    public Task Handle(LargeCommand message, IMessageHandlerContext context)
+    {
+        Invoked = message.Payload.Length == LargeCommand.PayloadLength;
         return Task.CompletedTask;
     }
 }
@@ -264,6 +350,19 @@ public class OutgoingCommand : ICommand
     public string SomeValue { get; set; } = string.Empty;
 }
 
+public class OrderPlaced : IEvent
+{
+    public string OrderId { get; set; } = string.Empty;
+}
+
+public class LargeCommand : ICommand
+{
+    // Above the 1 MiB SQS message size limit.
+    public const int PayloadLength = 1100 * 1024;
+
+    public string Payload { get; set; } = string.Empty;
+}
+
 public class UnregisteredMessage : ICommand
 {
     public string SomeValue { get; set; } = string.Empty;
@@ -323,6 +422,8 @@ public sealed class TrimmedScenarioDiagnostics
 [JsonSerializable(typeof(StartOrderCommand))]
 [JsonSerializable(typeof(HandleOrderCommand))]
 [JsonSerializable(typeof(OrderTimeout))]
+[JsonSerializable(typeof(OrderPlaced))]
+[JsonSerializable(typeof(LargeCommand))]
 public partial class TrimmedEndpointJsonContext : JsonSerializerContext
 {
 }
