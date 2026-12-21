@@ -395,8 +395,7 @@ namespace NServiceBus.Transport.SQS
                 {
                     try
                     {
-                        var typeInfo = new TransportMessageSerializerContext(transportMessageSerializerOptions).TransportMessage;
-                        transportMessage = JsonSerializer.Deserialize(receivedMessage.Body, typeInfo);
+                        transportMessage = JsonSerializer.Deserialize(receivedMessage.Body, TransportMessageSerializerContext.Default.TransportMessage);
 
                         if (CouldBeNativeMessage(transportMessage))
                         {
@@ -711,11 +710,6 @@ namespace NServiceBus.Transport.SQS
 
         readonly FastConcurrentLru<string, int> deliveryAttempts = new(1_000);
         readonly FastConcurrentLru<string, bool> messagesToBeDeleted = new(1_000);
-
-        static readonly JsonSerializerOptions transportMessageSerializerOptions = new()
-        {
-            TypeInfoResolver = TransportMessageSerializerContext.Default
-        };
 
         int numberOfMessagesToFetch;
         ReceiveMessageRequest receiveMessagesRequest;

@@ -405,6 +405,40 @@ public class MessageDispatcherTests
     }
 
     [Test]
+    public async Task Should_serialize_wrapped_messages_in_consecutive_dispatches()
+    {
+        var mockSqsClient = new MockSqsClient();
+        var mockSnsClient = new MockSnsClient();
+
+        var dispatcher = new MessageDispatcher(new SettingsHolder(), mockSqsClient, mockSnsClient, new QueueCache(mockSqsClient,
+                dest => QueueCache.GetSqsQueueName(dest, "")),
+            new TopicCache(mockSnsClient, new SettingsHolder(), new EventToTopicsMappings(),
+                new EventToEventsMappings(), (type, s) => TopicNameHelper.GetSnsTopicName(type, ""), ""), null,
+            15 * 60, 0);
+
+        for (var i = 0; i < 2; i++)
+        {
+            await dispatcher.Dispatch(new TransportOperations(
+                new TransportOperation(
+                    new OutgoingMessage(Guid.NewGuid().ToString(), [], Encoding.UTF8.GetBytes("{}")),
+                    new UnicastAddressTag("address"),
+                    [],
+                    DispatchConsistency.Isolated),
+                new TransportOperation(
+                    new OutgoingMessage(Guid.NewGuid().ToString(), [], Encoding.UTF8.GetBytes("{}")),
+                    new MulticastAddressTag(typeof(Event)),
+                    [],
+                    DispatchConsistency.Isolated)), new TransportTransaction());
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(mockSqsClient.RequestsSent, Has.Count.EqualTo(2));
+            Assert.That(mockSnsClient.PublishedEvents, Has.Count.EqualTo(2));
+        });
+    }
+
+    [Test]
     public async Task Should_batch_non_isolated_unicast_operations()
     {
         var mockSqsClient = new MockSqsClient();
