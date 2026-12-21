@@ -7,7 +7,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization.Metadata;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -366,7 +365,7 @@ partial class MessageDispatcher(
         else
         {
             var sqsTransportMessage = new TransportMessage(transportOperation.Message, transportOperation.Properties);
-            preparedMessage.Body = JsonSerializer.Serialize(sqsTransportMessage, TransportMessageTypeInfo);
+            preparedMessage.Body = JsonSerializer.Serialize(sqsTransportMessage, OutgoingTransportMessageSerializerContext.Default.TransportMessage);
             await PrepareSqsMessageBasedOnBodySize(sqsTransportMessage).ConfigureAwait(false);
         }
 
@@ -401,7 +400,7 @@ partial class MessageDispatcher(
         else
         {
             var snsTransportMessage = new TransportMessage(transportOperation.Message, transportOperation.Properties);
-            preparedMessage.Body = JsonSerializer.Serialize(snsTransportMessage, TransportMessageTypeInfo);
+            preparedMessage.Body = JsonSerializer.Serialize(snsTransportMessage, OutgoingTransportMessageSerializerContext.Default.TransportMessage);
             await PrepareSnsMessageBasedOnBodySize(snsTransportMessage).ConfigureAwait(false);
         }
 
@@ -495,7 +494,7 @@ partial class MessageDispatcher(
     {
         transportMessage.S3BodyKey = s3Key;
         transportMessage.Body = string.Empty;
-        return JsonSerializer.Serialize(transportMessage, TransportMessageTypeInfo);
+        return JsonSerializer.Serialize(transportMessage, OutgoingTransportMessageSerializerContext.Default.TransportMessage);
     }
 
     async Task ApplyMulticastOperationMapping(MulticastTransportOperation transportOperation, SnsPreparedMessage snsPreparedMessage, CancellationToken cancellationToken)
@@ -555,12 +554,6 @@ partial class MessageDispatcher(
     }
 
     readonly HybridPubSubChecker hybridPubSubChecker = new(settings, topicCache, queueCache, snsClient);
-
-    static readonly JsonTypeInfo<TransportMessage> TransportMessageTypeInfo = (JsonTypeInfo<TransportMessage>)new JsonSerializerOptions
-    {
-        Converters = { new ReducedPayloadSerializerConverter() },
-        TypeInfoResolver = TransportMessageSerializerContext.Default
-    }.GetTypeInfo(typeof(TransportMessage));
 
     static readonly ILog Logger = LogManager.GetLogger(typeof(MessageDispatcher));
 }
