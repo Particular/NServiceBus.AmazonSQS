@@ -7,6 +7,8 @@ using NServiceBus.Pipeline;
 
 using NServiceBus.Configuration.AdvancedExtensibility;
 
+using var temporaryStorage = new TemporaryStorage();
+
 if (args.Length != 1)
 {
     Console.Error.WriteLine("Usage: TrimmedEndpoint <queue and topic name prefix>");
@@ -38,7 +40,7 @@ if (!string.IsNullOrWhiteSpace(s3Bucket))
     transport.S3 = new S3Settings(s3Bucket, "test");
 }
 configuration.UseTransport(transport);
-configuration.UsePersistence<LearningPersistence>();
+configuration.UsePersistence<LearningPersistence>().SagaStorageDirectory(Path.Combine(temporaryStorage.Path, "sagas"));
 // The learning saga persister serializes saga data with System.Text.Json; provide source-generated metadata for AOT.
 configuration.GetSettings().Set("LearningSagaPersistence.SerializerOptions", new JsonSerializerOptions
 {
