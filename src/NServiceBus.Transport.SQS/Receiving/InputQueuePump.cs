@@ -362,7 +362,7 @@ namespace NServiceBus.Transport.SQS
             TransportMessage transportMessage;
             if (receivedMessage.MessageAttributes?.TryGetValue(TransportHeaders.Headers, out var headersAttribute) is true)
             {
-                var headers = JsonSerializer.Deserialize<Dictionary<string, string>>(headersAttribute.StringValue) ?? [];
+                var headers = JsonSerializer.Deserialize(headersAttribute.StringValue, TransportMessageSerializerContext.Default.DictionaryStringString) ?? [];
                 transportMessage = new TransportMessage
                 {
                     Headers = headers,
@@ -395,7 +395,7 @@ namespace NServiceBus.Transport.SQS
                 {
                     try
                     {
-                        transportMessage = JsonSerializer.Deserialize<TransportMessage>(receivedMessage.Body, transportMessageSerializerOptions);
+                        transportMessage = JsonSerializer.Deserialize(receivedMessage.Body, TransportMessageSerializerContext.Default.TransportMessage);
 
                         if (CouldBeNativeMessage(transportMessage))
                         {
@@ -710,11 +710,6 @@ namespace NServiceBus.Transport.SQS
 
         readonly FastConcurrentLru<string, int> deliveryAttempts = new(1_000);
         readonly FastConcurrentLru<string, bool> messagesToBeDeleted = new(1_000);
-
-        static readonly JsonSerializerOptions transportMessageSerializerOptions = new()
-        {
-            TypeInfoResolver = TransportMessageSerializerContext.Default
-        };
 
         int numberOfMessagesToFetch;
         ReceiveMessageRequest receiveMessagesRequest;

@@ -365,7 +365,7 @@ partial class MessageDispatcher(
         else
         {
             var sqsTransportMessage = new TransportMessage(transportOperation.Message, transportOperation.Properties);
-            preparedMessage.Body = JsonSerializer.Serialize(sqsTransportMessage, transportMessageSerializerOptions);
+            preparedMessage.Body = JsonSerializer.Serialize(sqsTransportMessage, OutgoingTransportMessageSerializerContext.Default.TransportMessage);
             await PrepareSqsMessageBasedOnBodySize(sqsTransportMessage).ConfigureAwait(false);
         }
 
@@ -400,7 +400,7 @@ partial class MessageDispatcher(
         else
         {
             var snsTransportMessage = new TransportMessage(transportOperation.Message, transportOperation.Properties);
-            preparedMessage.Body = JsonSerializer.Serialize(snsTransportMessage, transportMessageSerializerOptions);
+            preparedMessage.Body = JsonSerializer.Serialize(snsTransportMessage, OutgoingTransportMessageSerializerContext.Default.TransportMessage);
             await PrepareSnsMessageBasedOnBodySize(snsTransportMessage).ConfigureAwait(false);
         }
 
@@ -458,7 +458,7 @@ partial class MessageDispatcher(
         }
 
         // probably think about how compact this should be?
-        var headers = JsonSerializer.Serialize(outgoingMessage.Headers);
+        var headers = JsonSerializer.Serialize(outgoingMessage.Headers, TransportMessageSerializerContext.Default.DictionaryStringString);
 
         return (body, headers);
     }
@@ -494,7 +494,7 @@ partial class MessageDispatcher(
     {
         transportMessage.S3BodyKey = s3Key;
         transportMessage.Body = string.Empty;
-        return JsonSerializer.Serialize(transportMessage, transportMessageSerializerOptions);
+        return JsonSerializer.Serialize(transportMessage, OutgoingTransportMessageSerializerContext.Default.TransportMessage);
     }
 
     async Task ApplyMulticastOperationMapping(MulticastTransportOperation transportOperation, SnsPreparedMessage snsPreparedMessage, CancellationToken cancellationToken)
@@ -554,12 +554,6 @@ partial class MessageDispatcher(
     }
 
     readonly HybridPubSubChecker hybridPubSubChecker = new(settings, topicCache, queueCache, snsClient);
-
-    readonly JsonSerializerOptions transportMessageSerializerOptions = new()
-    {
-        Converters = { new ReducedPayloadSerializerConverter() },
-        TypeInfoResolver = TransportMessageSerializerContext.Default
-    };
 
     static readonly ILog Logger = LogManager.GetLogger(typeof(MessageDispatcher));
 }

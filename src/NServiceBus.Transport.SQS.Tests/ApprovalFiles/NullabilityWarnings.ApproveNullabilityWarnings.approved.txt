@@ -1,0 +1,88 @@
+The following nullable warnings are present in NServiceBus.Transport.SQS.csproj.
+Changes that make this list longer should not be approved.
+-----
+
+src/NServiceBus.Transport.SQS/Configure/S3EncryptionWithCustomerProvidedKey.cs
+  CS8625: Cannot convert null literal to non-nullable reference type.
+
+src/NServiceBus.Transport.SQS/Configure/S3EncryptionWithManagedKey.cs
+  CS8625: Cannot convert null literal to non-nullable reference type.
+
+src/NServiceBus.Transport.SQS/Configure/S3Settings.cs
+  CS8618: Non-nullable property 'Encryption' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.
+  CS8625: Cannot convert null literal to non-nullable reference type.
+
+src/NServiceBus.Transport.SQS/Configure/SqsTransport.cs
+  CS8618: Non-nullable property 'QueueNamePrefix' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.
+  CS8618: Non-nullable property 'S3' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.
+
+src/NServiceBus.Transport.SQS/Configure/SqsTransportInfrastructure.cs
+  CS8601: Possible null reference assignment.
+  CS8604: Possible null reference argument for parameter 's3Settings' in 'IMessageReceiver SqsTransportInfrastructure.CreateMessagePump(ReceiveSettings receiveSettings, IAmazonSQS sqsClient, IAmazonSimpleNotificationService snsClient, QueueCache queueCache, bool setupInfrastructure, bool disableUnrestrictedDelayedDelivery, TopicCache topicCache, S3Settings s3Settings, PolicySettings policySettings, int queueDelayTimeSeconds, int? visibilityTimeoutInSeconds, TimeSpan maxAutoMessageVisibilityRenewalDuration, string topicNamePrefix, Action<string, Exception, CancellationToken> criticalErrorAction)'.
+  CS8604: Possible null reference argument for parameter 'settings' in 'MessageDispatcher.MessageDispatcher(IReadOnlySettings settings, IAmazonSQS sqsClient, IAmazonSimpleNotificationService snsClient, QueueCache queueCache, TopicCache topicCache, S3Settings? s3, int queueDelaySeconds, long reserveBytesInMessageSizeCalculation, bool wrapOutgoingMessages = true)'.
+  CS8618: Non-nullable field 's3Client' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+
+src/NServiceBus.Transport.SQS/Extensions/PolicyExtensions.cs
+  CS8600: Converting null literal or possible null value to non-nullable type.
+
+src/NServiceBus.Transport.SQS/Extensions/SnsClientExtensions.cs
+  CS8600: Converting null literal or possible null value to non-nullable type.
+  CS8603: Possible null reference return.
+
+src/NServiceBus.Transport.SQS/Receiving/DelayedMessagesPump.cs
+  CS8600: Converting null literal or possible null value to non-nullable type.
+  CS8603: Possible null reference return.
+  CS8618: Non-nullable field 'delayedDeliveryQueueUrl' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'endpointUrl' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'inputQueueUrl' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'pumpTask' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'tokenSource' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8625: Cannot convert null literal to non-nullable reference type.
+
+src/NServiceBus.Transport.SQS/Receiving/InputQueuePump.cs
+  CS8600: Converting null literal or possible null value to non-nullable type.
+  CS8601: Possible null reference assignment.
+  CS8602: Dereference of a possibly null reference.
+  CS8604: Possible null reference argument for parameter 'msg' in 'bool InputQueuePump.CouldBeNativeMessage(TransportMessage msg)'.
+  CS8618: Non-nullable field 'endpointUrl' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'inputQueueUrl' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'maxConcurrencySemaphore' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'messageProcessingCancellationTokenSource' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'messagePumpCancellationTokenSource' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'onError' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'onMessage' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'pumpTasks' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8618: Non-nullable field 'receiveMessagesRequest' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+  CS8625: Cannot convert null literal to non-nullable reference type.
+
+src/NServiceBus.Transport.SQS/Receiving/MessagePump.cs
+  CS8618: Non-nullable field 'delayedMessagesPump' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the field as nullable.
+
+src/NServiceBus.Transport.SQS/Receiving/Renewal.cs
+  CS8625: Cannot convert null literal to non-nullable reference type.
+
+src/NServiceBus.Transport.SQS/Receiving/SubscriptionManager.cs
+  CS8600: Converting null literal or possible null value to non-nullable type.
+  CS8603: Possible null reference return.
+
+src/NServiceBus.Transport.SQS/Sending/MessageDispatcher.cs
+  CS8601: Possible null reference assignment.
+
+src/NServiceBus.Transport.SQS/Sending/SnsPreparedMessage.cs
+  CS8603: Possible null reference return.
+  CS8618: Non-nullable property 'Body' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.
+  CS8618: Non-nullable property 'Destination' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.
+
+src/NServiceBus.Transport.SQS/Sending/SqsPreparedMessage.cs
+  CS8603: Possible null reference return.
+  CS8618: Non-nullable property 'Body' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.
+  CS8618: Non-nullable property 'Destination' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.
+  CS8618: Non-nullable property 'MessageDeduplicationId' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.
+  CS8618: Non-nullable property 'MessageGroupId' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.
+  CS8618: Non-nullable property 'OriginalDestination' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.
+  CS8618: Non-nullable property 'QueueUrl' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.
+
+src/NServiceBus.Transport.SQS/TransportMessage.cs
+  CS8618: Non-nullable property 'Body' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.
+  CS8618: Non-nullable property 'Headers' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.
+  CS8618: Non-nullable property 'S3BodyKey' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.
